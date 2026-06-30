@@ -1,0 +1,311 @@
+import React, { useEffect, useState } from 'react';
+import API from '../../api/axios';
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import Input from '../../components/ui/Input';
+import Modal from '../../components/ui/Modal';
+import Loader from '../../components/ui/Loader';
+import EmptyState from '../../components/ui/EmptyState';
+import { FiCalendar, FiClock, FiActivity, FiXCircle, FiRefreshCw, FiMessageSquare } from 'react-icons/fi';
+import toast from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
+
+const PatientAppointments = () => {
+  const navigate = useNavigate();
+  const [appointments, setAppointments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('all');
+
+  // Rescheduling state
+  const [rescheduleModal, setRescheduleModal] = useState(false);
+  const [activeAppointment, setActiveAppointment] = useState(null);
+  const [rescheduleForm, setRescheduleForm] = useState({ date: '', time: '' });
+  const [actionLoading, setActionLoading] = useState(false);
+
+  const fetchAppointments = async () => {
+    try {
+      setLoading(true);
+      const res = await API.get('/appointments');
+      setAppointments(res.data.data);
+    } catch (error) {
+      console.error(error);
+      toast.error('Failed to load appointments history');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAppointments();
+  }, []);
+
+  const handleCancel = async (id) => {
+    if (!window.confirm('Are you sure you want to cancel this appointment?')) return;
+
+    setActionLoading(true);
+    try {
+      await API.put(`/appointments/${id}/status`, { status: 'cancelled' });
+      toast.success('Appointment cancelled successfully');
+      fetchAppointments();
+    } catch (error) {
+      console.error(error);
+      const msg = error.response?.data?.message || 'Failed to cancel appointment';
+      toast.error(msg);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const openRescheduleModal = (appt) => {
+    setActiveAppointment(appt);
+    setRescheduleForm({
+      date: new Date(appt.appointmentDate).toISOString().split('T')[0],
+      time: appt.appointmentTime,
+    });
+    setRescheduleModal(true);
+  };
+
+  const handleRescheduleSubmit = async (e) => {
+    e.preventDefault();
+    if (!rescheduleForm.date || !rescheduleForm.time) {
+      toast.error('Please enter a valid date and time slot');
+      return;
+    }
+
+    setActionLoading(true);
+    try {
+      await API.put(`/appointments/${activeAppointment._id}/status`, {
+        appointmentDate: rescheduleForm.date,
+        appointmentTime: rescheduleForm.time,
+      });
+
+      toast.success('Appointment rescheduled successfully');
+      setRescheduleModal(false);
+      fetchAppointments();
+    } catch (error) {
+      console.error(error);
+      const msg = error.response?.data?.message || 'Failed to reschedule appointment';
+      toast.error(msg);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const getProfileImage = (doc) => {
+    if (doc && doc.profileImage) {
+      return doc.profileImage.startsWith('http')
+        ? doc.profileImage
+        : `http://localhost:5000${doc.profileImage}`;
+    }
+    return null;
+  };
+
+  const getStatusBadge = (status) => {
+    const badges = {
+      pending: 'bg-amber-950/40 text-amber-400 border-amber-800/40',
+      confirmed: 'bg-cyan-950/40 text-cyan-400 border-cyan-800/40',
+      completed: 'bg-emerald-950/40 text-emerald-400 border-emerald-800/40',
+      cancelled: 'bg-rose-950/40 text-rose-400 border-rose-800/40',
+    };
+    return `text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border ${badges[status]}`;
+  };
+
+  const filteredAppts = appointments.filter((appt) => {
+    if (filter === 'all') return true;
+    return appt.status === filter;
+  });
+
+  return (
+    <div className="space-y-8">
+      {/* Title */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-100">
+            My Bookings History
+          </h1>
+          <p className="text-sm text-slate-400">
+            Track pending slots, confirmed consultations, and completed session details
+          </p>
+        </div>
+        <Button onClick={() => navigate('/patient/book')} icon={FiCalendar}>
+          Book New Consultation
+        </Button>
+      </div>
+
+      {/* Tabs Filter Row */}
+      <div className="flex border-b border-slate-800 gap-6 overflow-x-auto pb-1 shrink-0">
+        {['all', 'pending', 'confirmed', 'completed', 'cancelled'].map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setFilter(tab)}
+            className={`pb-3 text-xs tracking-wider uppercase font-semibold border-b-2 transition whitespace-nowrap ${
+              filter === tab
+                ? 'border-cyan-400 text-cyan-400 font-bold'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+
+      {/* List */}
+      {loading ? (
+        <Loader text="Retrieving booking logs..." />
+      ) : filteredAppts.length === 0 ? (
+        <EmptyState
+          icon={FiCalendar}
+          title="No appointments found"
+          description="It looks like you don't have any bookings matching this filter category."
+          actionText="Book Consultation"
+          onAction={() => navigate('/patient/book')}
+        />
+      ) : (
+        <div className="space-y-6">
+          {filteredAppts.map((appt) => (
+            <Card key={appt._id} hoverable={false} className="border border-slate-800/60">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                {/* Doctor Bio and Info */}
+                <div className="flex flex-col sm:flex-row gap-4 items-start">
+                  {getProfileImage(appt.doctorId) ? (
+                    <img
+                      src={getProfileImage(appt.doctorId)}
+                      alt="Doctor"
+                      className="w-14 h-14 rounded-xl object-cover ring-2 ring-cyan-500/10 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-14 h-14 rounded-xl bg-slate-800 text-cyan-400 flex items-center justify-center font-bold text-lg shrink-0">
+                      DR
+                    </div>
+                  )}
+                  <div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h3 className="font-semibold text-slate-100 text-base">
+                        Dr. {appt.doctorId?.firstName} {appt.doctorId?.lastName}
+                      </h3>
+                      <span className={getStatusBadge(appt.status)}>{appt.status}</span>
+                    </div>
+                    <p className="text-xs text-cyan-400 font-medium mt-0.5">
+                      {appt.doctorId?.specialization}
+                    </p>
+                    <div className="flex gap-4 items-center mt-3 text-slate-400 text-xs flex-wrap">
+                      <span className="flex items-center gap-1.5">
+                        <FiCalendar className="w-3.5 h-3.5 text-cyan-400" />
+                        {new Date(appt.appointmentDate).toLocaleDateString()}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <FiClock className="w-3.5 h-3.5 text-cyan-400" />
+                        {appt.appointmentTime}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Symptoms Box */}
+                <div className="flex-1 lg:max-w-md bg-slate-900/40 p-4 rounded-xl border border-slate-800/60">
+                  <p className="text-slate-500 text-[10px] uppercase font-bold tracking-wider">Symptoms reported</p>
+                  <p className="text-xs text-slate-300 italic mt-1 leading-relaxed">
+                    "{appt.symptoms}"
+                  </p>
+                  {appt.notes && (
+                    <p className="text-[10px] text-slate-400 mt-2">
+                      <strong className="text-slate-500">Note:</strong> {appt.notes}
+                    </p>
+                  )}
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex sm:flex-row lg:flex-col gap-2 shrink-0 self-end lg:self-center w-full lg:w-auto">
+                  <Button
+                    variant="outline"
+                    className="flex-1 py-2.5 text-xs"
+                    onClick={() => navigate(`/patient/chat?doctor=${appt.doctorId?._id}`)}
+                    icon={FiMessageSquare}
+                  >
+                    Chat
+                  </Button>
+                  
+                  {['pending', 'confirmed'].includes(appt.status) && (
+                    <>
+                      <Button
+                        variant="secondary"
+                        className="flex-1 py-2.5 text-xs"
+                        onClick={() => openRescheduleModal(appt)}
+                        icon={FiRefreshCw}
+                      >
+                        Reschedule
+                      </Button>
+                      <Button
+                        variant="danger"
+                        className="flex-1 py-2.5 text-xs text-white"
+                        onClick={() => handleCancel(appt._id)}
+                        icon={FiXCircle}
+                        disabled={actionLoading}
+                      >
+                        Cancel
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Reschedule Modal */}
+      <Modal
+        isOpen={rescheduleModal}
+        onClose={() => setRescheduleModal(false)}
+        title="Reschedule Appointment"
+      >
+        {activeAppointment && (
+          <form onSubmit={handleRescheduleSubmit} className="space-y-5">
+            <div className="grid grid-cols-2 gap-4">
+              <Input
+                label="New Appointment Date"
+                name="date"
+                type="date"
+                value={rescheduleForm.date}
+                onChange={(e) => setRescheduleForm({ ...rescheduleForm, date: e.target.value })}
+                required
+                min={new Date().toISOString().split('T')[0]}
+              />
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="time" className="text-xs font-semibold tracking-wide text-slate-400">
+                  Select Time Slot
+                </label>
+                <select
+                  id="time"
+                  name="time"
+                  value={rescheduleForm.time}
+                  onChange={(e) => setRescheduleForm({ ...rescheduleForm, time: e.target.value })}
+                  required
+                  className="w-full py-3 px-4 bg-slate-800/40 text-slate-100 border border-slate-700/60 rounded-xl outline-none focus:border-cyan-400 backdrop-blur-md focus:ring-2 focus:ring-cyan-400/20 text-sm animate-fade"
+                >
+                  <option value="09:00 AM">09:00 AM</option>
+                  <option value="10:00 AM">10:00 AM</option>
+                  <option value="11:00 AM">11:00 AM</option>
+                  <option value="02:00 PM">02:00 PM</option>
+                  <option value="03:00 PM">03:00 PM</option>
+                  <option value="04:00 PM">04:00 PM</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2">
+              <Button variant="secondary" onClick={() => setRescheduleModal(false)}>
+                Go Back
+              </Button>
+              <Button type="submit" loading={actionLoading}>
+                Reschedule Slot
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+    </div>
+  );
+};
+
+export default PatientAppointments;
