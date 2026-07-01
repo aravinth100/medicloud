@@ -85,12 +85,8 @@ const Register = () => {
     setLoading(false);
 
     if (result.success) {
-      toast.success(`Welcome to MediCloud, ${result.user.firstName}!`);
-      if (result.user.role === 'doctor') {
-        navigate('/doctor');
-      } else {
-        navigate('/patient');
-      }
+      toast.success(`Account created successfully, ${result.user.firstName}! Please sign in.`);
+      navigate('/login');
     } else {
       setError(result.message);
       toast.error(result.message);

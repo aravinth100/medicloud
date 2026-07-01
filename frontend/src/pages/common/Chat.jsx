@@ -102,9 +102,10 @@ const Chat = () => {
 
   const getProfileImage = (u) => {
     if (u && u.profileImage) {
+      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
       return u.profileImage.startsWith('http')
         ? u.profileImage
-        : `http://localhost:5000${u.profileImage}`;
+        : `${backendUrl}${u.profileImage}`;
     }
     return null;
   };

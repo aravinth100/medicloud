@@ -94,7 +94,8 @@ const PatientReports = () => {
 
   const handleDownload = (id, title, fileType) => {
     // We can open the file url in a new tab or trigger API download
-    const url = `http://localhost:5000/api/reports/${id}/download`;
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
+    const url = `${backendUrl}/api/reports/${id}/download`;
     // Create hidden download link to preserve name
     const link = document.createElement('a');
     link.href = url;
@@ -119,7 +120,8 @@ const PatientReports = () => {
   };
 
   const getReportPreview = (url) => {
-    return `http://localhost:5000${url}`;
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
+    return `${backendUrl}${url}`;
   };
 
   return (

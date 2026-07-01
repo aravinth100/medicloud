@@ -7,11 +7,13 @@ import jwt from 'jsonwebtoken';
 // @access  Public
 export const registerUser = async (req, res, next) => {
   try {
+    console.log("📥 Registration - Incoming Request Body:", req.body);
     const { firstName, lastName, email, password, role, phone, specialization, experience, bio, consultationFee } = req.body;
 
     const userExists = await User.findOne({ email });
 
     if (userExists) {
+      console.warn(`⚠️ Registration - User already exists: ${email}`);
       res.statusCode = 400;
       throw new Error('User already exists');
     }
@@ -33,9 +35,31 @@ export const registerUser = async (req, res, next) => {
       userData.consultationFee = consultationFee || 500;
     }
 
+    console.log("💾 Registration - Creating user with data:", userData);
     const user = await User.create(userData);
 
     if (user) {
+      console.log("===== USER SAVED =====");
+      console.log(user);
+
+      const totalUsers = await User.countDocuments();
+      console.log("Total Users:", totalUsers);
+
+      const latestUsers = await User.find()
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .select("-password");
+
+      // Format array of Mongoose objects for console.table
+      const tableData = latestUsers.map(u => ({
+        _id: u._id.toString(),
+        name: `${u.firstName} ${u.lastName}`,
+        email: u.email,
+        role: u.role,
+        createdAt: u.createdAt
+      }));
+      console.table(tableData);
+
       res.status(201).json({
         success: true,
         _id: user._id,
@@ -50,6 +74,7 @@ export const registerUser = async (req, res, next) => {
       throw new Error('Invalid user data');
     }
   } catch (error) {
+    console.error("❌ Registration - Error occurred during save:", error.message);
     next(error);
   }
 };

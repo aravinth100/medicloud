@@ -104,9 +104,10 @@ const DoctorProfile = () => {
 
   const getProfileImage = () => {
     if (user && user.profileImage) {
+      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
       return user.profileImage.startsWith('http')
         ? user.profileImage
-        : `http://localhost:5000${user.profileImage}`;
+        : `${backendUrl}${user.profileImage}`;
     }
     return null;
   };

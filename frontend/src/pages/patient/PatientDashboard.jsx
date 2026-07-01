@@ -54,9 +54,10 @@ const PatientDashboard = () => {
 
   const getProfileImage = (item) => {
     if (item && item.profileImage) {
+      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
       return item.profileImage.startsWith('http')
         ? item.profileImage
-        : `http://localhost:5000${item.profileImage}`;
+        : `${backendUrl}${item.profileImage}`;
     }
     return null;
   };

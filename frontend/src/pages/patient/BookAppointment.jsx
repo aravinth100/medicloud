@@ -109,9 +109,10 @@ const BookAppointment = () => {
 
   const getProfileImage = (doc) => {
     if (doc && doc.profileImage) {
+      const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
       return doc.profileImage.startsWith('http')
         ? doc.profileImage
-        : `http://localhost:5000${doc.profileImage}`;
+        : `${backendUrl}${doc.profileImage}`;
     }
     return null;
   };

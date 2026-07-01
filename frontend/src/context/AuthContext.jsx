@@ -46,10 +46,7 @@ export const AuthProvider = ({ children }) => {
       const res = await API.post('/auth/register', userData);
       const { token, ...registeredUser } = res.data;
 
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(registeredUser));
-      setUser(registeredUser);
-
+      // Registration redirects to Login page, so we do not save token/user here
       return { success: true, user: registeredUser };
     } catch (error) {
       console.error(error);

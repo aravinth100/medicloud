@@ -44,7 +44,8 @@ const DoctorReports = () => {
   }, [selectedPatientId]);
 
   const handleDownload = (id, title, fileType) => {
-    const url = `http://localhost:5000/api/reports/${id}/download`;
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
+    const url = `${backendUrl}/api/reports/${id}/download`;
     const link = document.createElement('a');
     link.href = url;
     link.target = '_blank';
@@ -55,7 +56,8 @@ const DoctorReports = () => {
   };
 
   const getReportPreview = (url) => {
-    return `http://localhost:5000${url}`;
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
+    return `${backendUrl}${url}`;
   };
 
   return (
